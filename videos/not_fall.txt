@@ -1,6 +1,0 @@
-# Formato: URL [inicio_seg fin_seg]
-# Tramos donde la gente camina/de pie, SIN caídas.
-#
-# Ejemplo (mismo video, tramos normales):
-# https://www.youtube.com/watch?v=fpQ2iHnHRxQ 0 119
-# https://www.youtube.com/watch?v=fpQ2iHnHRxQ 151 300

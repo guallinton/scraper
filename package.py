@@ -9,7 +9,7 @@ import subprocess
 from datetime import datetime, timezone
 from pathlib import Path
 
-from config import DATASET, DIRS, HASHES, IMAGE_EXT, METADATA, ROOT
+from config import DATASET, DIRS, HASHES, IMAGE_EXT, INBOX, METADATA, ROOT
 
 DATASET_RAR = ROOT / "dataset.rar"
 
@@ -27,16 +27,20 @@ def find_rar() -> Path | None:
     return Path(found) if found else None
 
 
-def _count_images(label: str) -> int:
-    folder = DIRS[label]
+def _count_folder(folder: Path) -> int:
     if not folder.exists():
         return 0
     return sum(1 for p in folder.iterdir() if p.suffix.lower() in IMAGE_EXT)
 
 
+def _count_images(label: str) -> int:
+    return _count_folder(DIRS[label])
+
+
 def _write_pack_info() -> None:
     """Resumen de trazabilidad incluido dentro del RAR."""
     counts = {label: _count_images(label) for label in DIRS}
+    counts["inbox"] = _count_folder(INBOX)
     meta_rows = 0
     if METADATA.exists():
         with METADATA.open(encoding="utf-8") as fh:
@@ -73,13 +77,19 @@ def package_dataset() -> Path:
         )
 
     DATASET.mkdir(parents=True, exist_ok=True)
+    INBOX.mkdir(parents=True, exist_ok=True)
     for folder in DIRS.values():
         folder.mkdir(parents=True, exist_ok=True)
 
     _write_pack_info()
 
     if DATASET_RAR.exists():
-        DATASET_RAR.unlink()
+        try:
+            DATASET_RAR.unlink()
+        except PermissionError as exc:
+            raise RuntimeError(
+                f"{DATASET_RAR.name} esta abierto en otro programa — cerralo e intenta de nuevo"
+            ) from exc
 
     cmd = [str(rar), "a", "-r", "-m5", "-idq", str(DATASET_RAR.name), "dataset"]
     result = subprocess.run(
@@ -94,3 +104,13 @@ def package_dataset() -> Path:
         raise RuntimeError(f"Error creando dataset.rar: {detail or 'código ' + str(result.returncode)}")
 
     return DATASET_RAR
+
+
+def main() -> None:
+    path = package_dataset()
+    size_mb = path.stat().st_size / (1024 * 1024)
+    print(f"Empaquetado: {path} ({size_mb:.1f} MB)")
+
+
+if __name__ == "__main__":
+    main()

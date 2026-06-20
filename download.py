@@ -1,4 +1,4 @@
-"""Validación y guardado de imágenes capturadas."""
+"""Validación y guardado de imágenes descargadas."""
 
 from __future__ import annotations
 
@@ -7,7 +7,7 @@ from datetime import datetime, timezone
 
 from PIL import Image, UnidentifiedImageError
 
-from config import ALLOWED_FMT, DIRS, JPEG_QUALITY, MIN_PX
+from config import ALLOWED_FMT, DIRS, INBOX, JPEG_QUALITY, MIN_PX, PENDING_LABEL
 from storage import store
 
 
@@ -37,8 +37,10 @@ def _normalize(data: bytes) -> tuple[bytes, str] | None:
 def _save_file(
     data: bytes,
     ext: str,
-    label: str,
+    folder,
+    name_prefix: str,
     index: int,
+    label: str,
     source: str,
     query: str,
     url: str,
@@ -46,11 +48,11 @@ def _save_file(
     if store.duplicate(data):
         return False
 
-    folder = DIRS[label]
     folder.mkdir(parents=True, exist_ok=True)
 
+    store._save_seq += 1
     stamp = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S")
-    filename = f"{label}_{index:04d}_{stamp}{ext}"
+    filename = f"{name_prefix}_{index:04d}_{stamp}_{store._save_seq:04d}{ext}"
     path = folder / filename
 
     try:
@@ -61,6 +63,22 @@ def _save_file(
     store.register(data)
     store.append(filename, label, source, query, url)
     return True
+
+
+def save_inbox(
+    raw: bytes,
+    index: int,
+    source: str,
+    query: str,
+    url: str = "",
+) -> bool:
+    normalized = _normalize(raw)
+    if normalized is None:
+        return False
+    data, ext = normalized
+    return _save_file(
+        data, ext, INBOX, "inbox", index, PENDING_LABEL, source, query, url
+    )
 
 
 def process_bytes(
@@ -76,4 +94,5 @@ def process_bytes(
         return False
 
     data, ext = normalized
-    return _save_file(data, ext, label, index, source, query, url)
+    folder = DIRS[label]
+    return _save_file(data, ext, folder, label, index, label, source, query, url)

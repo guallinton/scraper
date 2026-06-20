@@ -2,7 +2,8 @@
 .venv/
 dataset/
 dataset.rar
-videos/cache/
+datasets_cache/
+videos/
 logs/
 __pycache__/
 *.pyc

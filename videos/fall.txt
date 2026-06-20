@@ -1,5 +1,0 @@
-# Formato: URL [inicio_seg fin_seg]
-# Solo capturá el tramo donde HAY caída. Mirá el video y anotá los segundos.
-#
-# Ejemplo (caída entre 2:00 y 2:30 del mismo video):
-# https://www.youtube.com/watch?v=fpQ2iHnHRxQ 120 150

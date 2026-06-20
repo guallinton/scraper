@@ -1,0 +1,46 @@
+# Personas en distintas situaciones (sin etiqueta previa)
+# El desarrollador etiqueta despues con: python label.py
+#
+# Incluye de pie, caminando, caidas, ancianos, hospital, calle, etc.
+
+# --- Caidas y emergencias ---
+elderly man fell on floor
+senior citizen collapsed on ground
+woman slipped in kitchen
+man tripped on stairs
+patient fallen hospital corridor
+person unconscious on pavement
+slip and fall accident person
+elderly woman fell in bathroom
+man collapsed office floor
+disabled person fallen wheelchair
+emergency responder fallen patient
+person stumbled and fell indoors
+homeless person collapsed sidewalk
+senior slipped on wet tile
+
+# --- De pie / caminando / normal ---
+people walking street
+person standing office
+person walking hallway
+pedestrian walking sidewalk
+office worker walking corridor
+woman standing lobby
+man walking indoors
+people waiting bus stop
+person jogging park
+elderly walking with cane
+nurse walking hospital
+construction worker standing
+family walking shopping mall
+person sitting chair office
+people crossing street
+
+# --- Variado / CCTV / contexto ---
+surveillance person hallway
+cctv people corridor
+person lying on ground
+person on floor help
+senior citizen home alone
+patient sitting wheelchair
+people crowd street

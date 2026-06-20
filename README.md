@@ -1,239 +1,248 @@
-# Fall Detection Dataset
+# scraper
 
-Herramienta liviana para construir un dataset de clasificación binaria de caídas a partir de **frames de video CCTV** (YouTube, streams o archivos locales).
+> Armá un dataset **fall / not_fall** en dos pasos: descargás fotos de personas en distintas situaciones y **vos** las etiquetás en una interfaz web.
 
-- **Clase `fall`** — persona caída o acostada en el piso
-- **Clase `not_fall`** — persona de pie, caminando o en postura normal
+Sin GPU, sin modelos de IA. Solo APIs de stock (Pexels, Pixabay, Shutterstock) y tu criterio al etiquetar.
 
-**Objetivo por defecto:** 300 imágenes (150 por clase).
+**Meta por defecto:** 200 imágenes en `inbox` (sin clase asignada).
 
-Sin GPU ni modelos de IA en la captura: solo OpenCV + yt-dlp.
+---
+
+## ¿Cómo funciona?
+
+La idea es simple:
+
+1. **Scrape** — el script baja fotos de personas (caminando, caídas, hospital, calle, etc.) y las guarda en `dataset/inbox/` **sin etiqueta**.
+2. **Etiquetar** — abrís una página en el navegador y marcás cada foto como `fall` o `not_fall`.
+3. **Listo** — las imágenes etiquetadas quedan en `dataset/fall/` y `dataset/not_fall/` con metadata de trazabilidad.
+
+```mermaid
+flowchart LR
+    A[queries/people.txt] --> B[scrape.py]
+    B --> C[dataset/inbox]
+    C --> D[label.py]
+    D --> E[dataset/fall]
+    D --> F[dataset/not_fall]
+```
+
+---
+
+## Empezar en 5 minutos
+
+### 1. Instalar
+
+```bash
+git clone https://github.com/guallinton/scraper.git
+cd scraper
+pip install -r requirements.txt
+```
+
+### 2. Configurar API keys
+
+```bash
+copy .env.example .env    # Windows
+# cp .env.example .env    # Linux / Mac
+```
+
+Editá `.env` con al menos **una** key (Pexels alcanza para probar):
+
+| Variable | Dónde obtenerla |
+| -------- | --------------- |
+| `PEXELS_API_KEY` | [pexels.com/api](https://www.pexels.com/api/) |
+| `PIXABAY_API_KEY` | [pixabay.com/api/docs](https://pixabay.com/api/docs/) |
+| `SHUTTERSTOCK_KEY` + `SECRET` | [developers.shutterstock.com](https://www.shutterstock.com/account/developers/apps) (pago) |
+
+### 3. Descargar imágenes
+
+```bash
+python scrape.py
+```
+
+Esto baja **200 fotos** a `dataset/inbox/`. Las búsquedas salen de `queries/people.txt` en **orden aleatorio** para mezclar caídas, gente caminando y otras situaciones.
+
+### 4. Etiquetar
+
+```bash
+python label.py
+```
+
+Se abre **http://127.0.0.1:8765/** en el navegador.
+
+| Tecla | Acción |
+| ----- | ------ |
+| **F** | **Fall** — persona caída o en el piso |
+| **N** | **Not fall** — de pie, caminando, postura normal |
+| **S** | **Saltar** — dejar en inbox para después |
+| **D** | **Borrar** — descartar la imagen |
+
+### 5. Ver progreso
+
+```bash
+python stats.py
+```
+
+---
+
+## Comandos útiles
+
+### Todo en uno (`run.py`)
+
+```bash
+python run.py check
+python run.py scrape
+python run.py label
+python run.py package
+python run.py stats
+python run.py all          # scrape + guia para etiquetar
+```
+
+### Descargar (`scrape.py`)
+
+```bash
+python scrape.py                        # 200 imgs → inbox (default)
+python scrape.py --target 100           # otra cantidad
+python scrape.py --provider pexels      # solo un proveedor
+python scrape.py --no-shuffle           # orden fijo del archivo
+python scrape.py --query "person walking"   # una búsqueda puntual
+```
+
+Usa todos los proveedores que tengas configurados en `.env`. Si solo tenés Pexels, funciona igual.
+
+### Etiquetar (`label.py`)
+
+```bash
+python label.py                 # puerto 8765, abre el navegador
+python label.py --port 9000     # otro puerto
+python label.py --no-browser    # no abrir navegador automáticamente
+```
+
+### Revisar y corregir (`review.py`)
+
+Por si querés ajustar algo después de etiquetar:
+
+```bash
+python review.py open fall              # abrir carpeta en el explorador
+python review.py move fall not_fall img.jpg   # corregir etiqueta
+python review.py delete fall img.jpg          # borrar
+python review.py sync                         # actualizar metadata.csv
+```
+
+### Empaquetar backup
+
+```bash
+python package.py
+# o
+python run.py package
+```
+
+Genera `dataset.rar` con `fall/`, `not_fall/`, `metadata.csv` y hashes MD5. Requiere WinRAR instalado.
+
+---
+
+## Personalizar búsquedas
+
+Editá **`queries/people.txt`** — una búsqueda por línea. Incluí de todo: caídas, gente caminando, hospital, calle, etc. El scrape **no etiqueta**; solo juntás variedad y clasificás vos.
+
+```text
+# Caidas
+elderly man fell on floor
+person unconscious on pavement
+
+# Normal
+people walking street
+person standing office
+```
+
+Las líneas con `#` son comentarios. Por defecto el orden se **mezcla al azar** en cada ejecución.
+
+---
+
+## Estructura del proyecto
+
+```
+scraper/
+├── run.py              # CLI unificado (check, scrape, label, package)
+├── scrape.py           # Descarga -> dataset/inbox/
+├── label.py            # Interfaz web de etiquetado
+├── labeling.py         # Logica fall / not_fall / skip / delete
+├── providers.py        # Credenciales de APIs
+├── image_sources.py    # Pexels, Pixabay, Shutterstock
+├── download.py         # Validacion y guardado
+├── storage.py          # metadata.csv + hashes MD5
+├── review.py           # Correcciones posteriores
+├── stats.py            # Conteos
+├── package.py          # dataset/ -> dataset.rar
+├── config.py           # SCRAPE_TARGET, rutas, etc.
+├── queries/
+│   └── people.txt      # Busquedas (sin etiqueta previa)
+└── dataset/
+    ├── inbox/
+    ├── fall/
+    ├── not_fall/
+    ├── metadata.csv
+    └── .hashes.json
+```
+
+---
+
+## Metadata y trazabilidad
+
+Cada imagen queda registrada en `metadata.csv`:
+
+| Campo | Descripción |
+| ----- | ----------- |
+| `filename` | Nombre del archivo |
+| `label` | `pending`, `fall` o `not_fall` |
+| `source` | `pexels`, `pixabay` o `shutterstock` |
+| `query` | Búsqueda que la encontró |
+| `url` | URL original en el proveedor |
+| `date` | Fecha UTC de descarga |
+
+Los hashes en `.hashes.json` evitan duplicados si volvés a scrapear.
+
+---
+
+## Configuración (`config.py`)
+
+| Parámetro | Default | Descripción |
+| --------- | ------- | ----------- |
+| `SCRAPE_TARGET` | 200 | Imágenes a juntar en inbox |
+| `SCRAPE_MAX_PER_QUERY` | 30 | Máximo por búsqueda por vuelta |
+| `JPEG_QUALITY` | 85 | Calidad al guardar |
+
+En `.env`:
+
+```env
+SCRAPE_VERIFY_SSL=false   # usar si falla SSL en Windows
+```
+
+---
+
+## Consejos
+
+1. **Mezclá búsquedas variadas** en `people.txt` — caídas y postura normal — y dejá que el orden aleatorio reparta bien.
+2. **Etiquetá con calma** — una foto mal clasificada afecta más que tener pocas fotos.
+3. **Usá S (saltar)** si no estás seguro; podés volver después.
+4. **Más de un proveedor** en `.env` da más variedad (Pexels + Pixabay es buen combo gratis).
+5. **Antes de entrenar**, corré `python stats.py` y revisá que `fall` y `not_fall` estén balanceados.
 
 ---
 
 ## Requisitos
 
 - Python 3.10+
-- CPU normal (~200 MB RAM por video)
-- **WinRAR** (solo para generar `dataset.rar` al terminar el modo interactivo)
+- WinRAR (opcional, solo para `dataset.rar`)
 
 ```bash
 pip install -r requirements.txt
 ```
 
-Dependencias Python: `opencv-python`, `yt-dlp`, `Pillow`, `tqdm`.
-
-WinRAR se detecta automáticamente en `C:\Program Files\WinRAR\Rar.exe` o en el `PATH`.
+Dependencias: `Pillow`, `tqdm`, `requests`, `python-dotenv`.
 
 ---
 
-## Uso — captura CCTV
+## Licencia
 
-### 1. Modo interactivo (recomendado para compilaciones)
+Proyecto de uso personal/educacional para construcción de datasets de detección de caídas.
 
-Un mismo video puede tener caídas **y** tramos normales. En modo auto con `--label fall` todo se guarda como caída — por eso falla en compilaciones.
-
-Abrís el video y etiquetás **frame a frame**:
-
-```bash
-python capture.py --interactive --video "https://www.youtube.com/watch?v=fpQ2iHnHRxQ"
-```
-
-
-| Tecla       | Acción                               |
-| ----------- | ------------------------------------ |
-| **F**       | Guardar frame en `dataset/fall/`     |
-| **N**       | Guardar frame en `dataset/not_fall/` |
-| **D / A**   | Avanzar / retroceder 1 s             |
-| **Espacio** | Saltar 2 s (sin guardar)             |
-| **Q**       | Salir                                |
-
-
-Solo se guarda lo que etiquetás con **F** o **N**. Ideal para compilaciones CCTV.
-
-Al salir con **Q** (o al llegar al final del video), el pipeline guarda metadata y genera `dataset.rar` automáticamente. Ver [Empaquetado (`dataset.rar`)](#empaquetado-datasetrar).
-
-### 2. Modo automático (solo con segmentos de tiempo)
-
-**No uses auto en el video completo** si mezcla caídas y gente caminando.
-
-Definí tramos en `videos/fall.txt` y `videos/not_fall.txt`:
-
-```text
-# URL inicio_seg fin_seg
-https://www.youtube.com/watch?v=fpQ2iHnHRxQ 120 150
-https://www.youtube.com/watch?v=fpQ2iHnHRxQ 0 119
-```
-
-```bash
-python capture.py --label fall --auto --target 50 --interval 2
-python capture.py --label not_fall --auto --target 50 --interval 2
-```
-
-### 3. Un solo video con recorte CLI
-
-```bash
-python capture.py --label fall --video "https://www.youtube.com/watch?v=..." --start 120 --end 150 --interval 1
-python capture.py --label not_fall --video "https://www.youtube.com/watch?v=..." --start 0 --end 119 --interval 2
-```
-
----
-
-## Dónde conseguir videos
-
-
-| Clase        | Qué buscar en YouTube                                                       |
-| ------------ | --------------------------------------------------------------------------- |
-| **fall**     | `cctv fall detection`, `surveillance fall compilation`, `elderly fall cctv` |
-| **not_fall** | `cctv people walking`, `surveillance hallway`, `office camera live`         |
-
-
-También podés usar archivos `.mp4` locales (datasets UR Fall, Le2i, etc.) apuntando la ruta en `videos/fall.txt`.
-
-Los videos de YouTube se cachean en `videos/cache/` para no volver a descargarlos.
-
----
-
-## Revisar y limpiar
-
-```bash
-python review.py open fall       # abrir carpeta en el explorador
-# borrá las incorrectas, o movelas a la otra clase:
-python review.py move fall not_fall fall_0010.jpg fall_0011.jpg
-python review.py sync            # actualizar metadata.csv y hashes
-python stats.py                  # contar imágenes
-```
-
-Para volver a capturar lo que falte:
-
-```bash
-python capture.py --label fall --auto
-```
-
----
-
-## Empaquetado (`dataset.rar`)
-
-Cada vez que **termina una sesión de etiquetado interactivo**, se crea (o reemplaza) `dataset.rar` en la raíz del proyecto. Sirve como backup portable del dataset completo con trazabilidad.
-
-### Cuándo se genera
-
-| Modo | ¿Genera `dataset.rar`? |
-| ---- | ---------------------- |
-| `--interactive` | **Sí** — al salir con **Q** o al final del video |
-| `--auto` / `--video` | No |
-
-### Empaquetar manualmente
-
-```bash
-python -c "from package import package_dataset; print(package_dataset())"
-```
-
-Útil después de `review.py sync` o `review.py move` si querés un RAR actualizado sin volver a etiquetar.
-
-### Contenido del archivo
-
-Dentro del RAR la estructura es:
-
-```
-dataset/
-├── fall/              # imágenes clase caída
-├── not_fall/          # imágenes clase normal
-├── metadata.csv       # trazabilidad por imagen
-├── .hashes.json       # MD5 de cada imagen (deduplicación)
-└── pack_info.json     # resumen de este empaquetado
-```
-
-### Trazabilidad
-
-Con estos archivos podés rastrear cada imagen hasta su origen:
-
-| Archivo | Qué aporta |
-| ------- | ---------- |
-| `metadata.csv` | Por imagen: clase, fuente (`cctv`), URL del video, ruta del mp4 cacheado, fecha UTC de captura |
-| `.hashes.json` | Lista de MD5 — detectar duplicados o verificar integridad tras copiar/descomprimir |
-| `pack_info.json` | Snapshot del empaquetado: timestamp UTC, conteo por clase, total de filas CSV y hashes |
-
-Ejemplo de `pack_info.json`:
-
-```json
-{
-  "packaged_at": "2026-06-14T21:11:00+00:00",
-  "images": { "fall": 430, "not_fall": 554 },
-  "total_images": 984,
-  "metadata_rows": 984,
-  "hash_count": 984
-}
-```
-
-### Comportamiento
-
-- **Sobrescribe** el `dataset.rar` anterior en cada empaquetado (siempre refleja el estado actual de `dataset/`).
-- Si WinRAR no está instalado, la captura interactiva **igual funciona**; solo verás una advertencia y no se crea el RAR.
-- El RAR **no incluye** videos de `videos/cache/` — solo el dataset etiquetado y su metadata.
-
----
-
-## Estructura
-
-```
-scraper/
-├── capture.py       # Captura frames CCTV
-├── config.py        # Objetivo, intervalo, resolución máx.
-├── download.py      # Validación y guardado de imágenes
-├── storage.py       # Hashes MD5 + metadata.csv
-├── review.py        # Limpiar / sincronizar dataset
-├── stats.py         # Estadísticas
-├── package.py       # Empaqueta dataset/ → dataset.rar
-├── dataset.rar      # Generado al terminar modo interactivo
-├── videos/
-│   ├── fall.txt     # URLs o rutas .mp4 para caídas
-│   ├── not_fall.txt # URLs o rutas para postura normal
-│   └── cache/       # Videos descargados (YouTube)
-└── dataset/
-    ├── fall/
-    ├── not_fall/
-    ├── metadata.csv
-    ├── .hashes.json
-    └── pack_info.json
-```
-
----
-
-## metadata.csv
-
-
-| Campo    | Descripción         |
-| -------- | ------------------- |
-| filename | Nombre del archivo  |
-| label    | `fall` o `not_fall` |
-| source   | `cctv` o `manual`   |
-| query    | URL del video usado |
-| url      | URL original        |
-| date     | Fecha UTC           |
-
-
----
-
-## Configuración (`config.py`)
-
-
-| Parámetro            | Default | Descripción                       |
-| -------------------- | ------- | --------------------------------- |
-| `TARGET`             | 150     | Imágenes por clase                |
-| `FRAME_INTERVAL`     | 2.0     | Segundos entre frames (modo auto) |
-| `CAPTURE_MAX_WIDTH`  | 1280    | Ancho máximo al guardar           |
-| `CAPTURE_MAX_HEIGHT` | 720     | Alto máximo al guardar            |
-
-
----
-
-## Tips
-
-1. **Compilaciones CCTV:** usá `--interactive` (F/N por frame). No `--label fall` en auto sin `--start`/`--end`.
-2. **`fall` auto:** solo en tramos donde ya viste la caída (`URL 120 150` en `videos/fall.txt`).
-3. **`not_fall` auto:** tramos de gente caminando/de pie del mismo u otro video.
-4. Si ya guardaste mal: `python review.py move fall not_fall archivo.jpg` o borrá y empezá de cero.
-5. Revisá con `review.py open fall` antes de entrenar.
-6. Después de limpiar el dataset con `review.py`, empaquetá de nuevo con `python -c "from package import package_dataset; package_dataset()"` para actualizar `dataset.rar`.
-
+Las imágenes de **Pexels**, **Pixabay** y **Shutterstock** siguen las licencias de cada proveedor.
